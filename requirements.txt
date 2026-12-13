@@ -1,3 +1,7 @@
-# Dependências de produção (o Render instala a partir deste arquivo).
-# A lista fica em backend/requirements.txt para manter o fluxo local.
--r backend/requirements.txt
+# Dependências de produção (Render e Railway instalam a partir deste arquivo).
+# Precisa ser autossuficiente: o Railway copia só este arquivo antes do pip install.
+fastapi>=0.115
+uvicorn>=0.30
+pillow>=11.0
+pillow-heif>=0.18
+python-multipart>=0.0.9
