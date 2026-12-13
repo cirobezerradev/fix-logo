@@ -29,6 +29,7 @@ from .image_processing import (
     LogoError,
     apply_logo,
     load_uploaded_image,
+    release_memory,
 )
 from .storage import ImageStorage, is_valid_id
 
@@ -391,6 +392,8 @@ async def _process_one(
         }
     finally:
         await upload.close()
+        data = image = result = None  # solta as referências antes da limpeza
+        await asyncio.to_thread(release_memory)
 
 
 async def _read_limited(upload: UploadFile, limit: int) -> bytes:

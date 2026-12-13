@@ -6,7 +6,10 @@ orquestre upload, validação e armazenamento.
 
 from __future__ import annotations
 
+import ctypes
+import gc
 import io
+import sys
 import threading
 from dataclasses import dataclass
 from pathlib import Path
@@ -39,6 +42,20 @@ SOURCE_FORMATS = {
 }
 
 UNSUPPORTED_FORMAT_MESSAGE = "Formato não suportado. Envie imagens JPG, JPEG, PNG ou HEIC."
+
+
+def release_memory() -> None:
+    """Devolve ao sistema a memória das fotos já processadas.
+
+    O alocador do glibc costuma reter páginas após liberar imagens grandes;
+    em lotes isso empilha e estoura o limite de RAM do servidor.
+    """
+    gc.collect()
+    if sys.platform.startswith("linux"):
+        try:
+            ctypes.CDLL("libc.so.6").malloc_trim(0)
+        except (OSError, AttributeError):  # pragma: no cover - depende da libc
+            pass
 
 
 class InvalidImageError(ValueError):

@@ -17,7 +17,9 @@
   ]);
   const ACCEPTED_NAME = /\.(jpe?g|png|heic|heif)$/i;
   const DEFAULT_MAX_BYTES = 25 * 1024 * 1024;
-  const MAX_CHUNK = 10;
+  const MAX_CHUNK = 3;
+  const MAX_RETRIES = 2;
+  const RETRY_DELAY_MS = 3000;
   const REQUEST_TIMEOUT_MS = 180_000;
 
   const ICONS = {
@@ -311,7 +313,22 @@
     return chunks;
   }
 
+  /** Envia o lote com novas tentativas para falhas de rede e erros 5xx (ex.: servidor reiniciando). */
   async function sendChunk(chunk) {
+    let lastError;
+    for (let attempt = 0; attempt <= MAX_RETRIES; attempt += 1) {
+      try {
+        return await sendChunkOnce(chunk);
+      } catch (error) {
+        lastError = error;
+        if (!error.retryable || attempt === MAX_RETRIES) break;
+        await new Promise((resolve) => setTimeout(resolve, RETRY_DELAY_MS * (attempt + 1)));
+      }
+    }
+    throw lastError;
+  }
+
+  async function sendChunkOnce(chunk) {
     const formData = new FormData();
     for (const file of chunk) {
       formData.append('files', file, file.name);
@@ -329,9 +346,15 @@
       });
       const payload = await readJson(response);
       if (!response.ok) {
-        throw new Error(payload.detail || 'Não foi possível processar as fotos.');
+        const failure = new Error(payload.detail || 'Não foi possível processar as fotos.');
+        failure.retryable = response.status >= 500;
+        throw failure;
       }
       return payload;
+    } catch (error) {
+      // Falha de rede (TypeError) ou timeout: o servidor pode ter reiniciado.
+      if (error instanceof TypeError) error.retryable = true;
+      throw error;
     } finally {
       clearTimeout(timeoutId);
     }
